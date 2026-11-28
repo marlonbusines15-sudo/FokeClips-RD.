@@ -119,16 +119,16 @@ public class MainActivity extends Activity {
       candidates.sort((a,b)->Double.compare(b.score,a.score));ArrayList<Moment> best=new ArrayList<>();
       for(Moment m:candidates){boolean far=true;for(Moment n:best)if(Math.abs(m.start-n.start)<clip)far=false;if(far)best.add(m);if(best.size()==5)break;}
       if(best.isEmpty())best.add(new Moment(0,0));
-      runOnUiThread(()->{int i=0;for(Moment m:best){final long st=m.start;final long en=Math.min(duration,st+clip);TextView t=label("Candidato "+(++i)+" · "+fmt(st)+" – "+fmt(en),17,-1);results.addView(t);if(words!=null){String transcript=words.text(st,en);if(!transcript.isEmpty())results.addView(label(transcript,14,0xffb8c0cb));}Button save=button("Guardar clip MP4");results.addView(save);save.setOnClickListener(v->{if(!pick.isEnabled())return;cancelled=false;busy(true,"Exportando clip…");worker.execute(()->export(u,st,en));});} });
+      runOnUiThread(()->{int i=0;for(Moment m:best){final long st=m.start;final long en=Math.min(duration,st+clip);TextView t=label("Candidato "+(++i)+" · "+fmt(st)+" – "+fmt(en),17,-1);results.addView(t);if(words!=null){String transcript=words.text(st,en);if(!transcript.isEmpty())results.addView(label(transcript,14,0xffb8c0cb));}Button save=button("Guardar clip MP4");results.addView(save);save.setOnClickListener(v->{if(!pick.isEnabled())return;cancelled=false;busy(true,"Exportando clip…");worker.execute(()->export(u,st,en,true));});} });
       if(u.equals(autoSource)){
         autoSource=null;int count=0, saved=0;
-        for(Moment m:best){if(cancelled||count++>=3)break;busy(true,"Guardando candidatos de la captura…");if(export(u,m.start,Math.min(duration,m.start+clip)))saved++;}
+        for(Moment m:best){if(cancelled||count++>=3)break;busy(true,"Guardando candidatos de la captura…");if(export(u,m.start,Math.min(duration,m.start+clip),false))saved++;}
         busy(false, cancelled ? "Análisis detenido. Clips guardados: "+saved : "Clips guardados: "+saved+". "+(saved==0?"No se pudo exportar; revisa el video y el espacio disponible.":"Consulta Movies/FokeClips RD."));
       }else busy(false,words==null?"Análisis visual completado.":"Análisis local de audio e imagen completado. Revisa los candidatos.");
     }catch(Exception e){busy(false,"Error: "+e.getMessage());}finally{try{r.release();}catch(Exception ignored){}}
   }
   private String fmt(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d:%02d",s/3600,(s/60)%60,s%60);}
-  private boolean export(Uri u,long start,long end){
+  private boolean export(Uri u,long start,long end,boolean showResult){
     MediaExtractor ex=new MediaExtractor();MediaMuxer mux=null;File tmp=null;
     try{
       data(ex,u);tmp=File.createTempFile("foke",".mp4",getCacheDir());mux=new MediaMuxer(tmp.getAbsolutePath(),MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
@@ -141,8 +141,8 @@ public class MainActivity extends Activity {
       ex.unselectTrack(video);for(int i:tracks.keySet())ex.selectTrack(i);ex.seekTo(base,MediaExtractor.SEEK_TO_PREVIOUS_SYNC);mux.start();
       ByteBuffer buf=ByteBuffer.allocateDirect(bufsize);MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
       while(true){if(cancelled)throw new IOException("Exportación detenida");long t=ex.getSampleTime();int tr=ex.getSampleTrackIndex();if(t<0||tr<0)break;if(t>=end*1000)break;if(t<base){ex.advance();continue;}buf.clear();int n=ex.readSampleData(buf,0);if(n<0)break;info.set(0,n,t-base,(ex.getSampleFlags()&MediaExtractor.SAMPLE_FLAG_SYNC)!=0?MediaCodec.BUFFER_FLAG_KEY_FRAME:0);mux.writeSampleData(tracks.get(tr),buf,info);ex.advance();}
-      mux.stop();mux.release();mux=null;saveVideo(new FileInputStream(tmp));busy(false,"Clip guardado en Videos/FokeClips RD. Inicio ajustado al fotograma clave.");return true;
-    }catch(Exception e){busy(false,"No se pudo exportar: "+e.getMessage());return false;}finally{ex.release();if(mux!=null)try{mux.release();}catch(Exception ignored){}if(tmp!=null)tmp.delete();}
+      mux.stop();mux.release();mux=null;saveVideo(new FileInputStream(tmp));if(showResult)busy(false,"Clip guardado en Videos/FokeClips RD. Inicio ajustado al fotograma clave.");return true;
+    }catch(Exception e){if(showResult)busy(false,"No se pudo exportar: "+e.getMessage());return false;}finally{ex.release();if(mux!=null)try{mux.release();}catch(Exception ignored){}if(tmp!=null)tmp.delete();}
   }
   private void saveVideo(InputStream in)throws IOException{
     ContentValues cv=new ContentValues();cv.put(MediaStore.Video.Media.DISPLAY_NAME,"FokeClips-"+System.currentTimeMillis()+".mp4");cv.put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");cv.put(MediaStore.Video.Media.RELATIVE_PATH,"Movies/FokeClips RD");cv.put(MediaStore.Video.Media.IS_PENDING,1);
