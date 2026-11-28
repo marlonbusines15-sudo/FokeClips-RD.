@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
       if(best.isEmpty())best.add(new Moment(0,0));
       runOnUiThread(()->{int i=0;for(Moment m:best){final long st=m.start;final long en=Math.min(duration,st+clip);TextView t=label("Candidato "+(++i)+" · "+fmt(st)+" – "+fmt(en),17,-1);results.addView(t);if(words!=null){String transcript=words.text(st,en);if(!transcript.isEmpty())results.addView(label(transcript,14,0xffb8c0cb));}Button save=button("Guardar clip MP4");results.addView(save);save.setOnClickListener(v->{if(!pick.isEnabled())return;cancelled=false;busy(true,"Exportando clip…");worker.execute(()->export(u,st,en));});} });
       busy(false,words==null?"Análisis visual completado.":"Análisis local de audio e imagen completado. Revisa los candidatos.");
-    }catch(Exception e){busy(false,"Error: "+e.getMessage());}finally{r.release();}
+    }catch(Exception e){busy(false,"Error: "+e.getMessage());}finally{try{r.release();}catch(Exception ignored){}}
   }
   private String fmt(long ms){long s=ms/1000;return String.format(Locale.US,"%02d:%02d:%02d",s/3600,(s/60)%60,s%60);}
   private void export(Uri u,long start,long end){
