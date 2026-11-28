@@ -29,7 +29,7 @@ final class LocalSpeech {
    MediaExtractor ex=new MediaExtractor();MediaCodec codec=null;Model model=null;Recognizer rec=null;
    Result result=new Result();
    try{
-    if("https".equals(u.getScheme()))ex.setDataSource(u.toString(),new HashMap<String,String>());else ex.setDataSource(c,u,null);
+    if("https".equals(u.getScheme()))ex.setDataSource(u.toString(),new HashMap<String,String>());else if("file".equals(u.getScheme()))ex.setDataSource(u.getPath());else ex.setDataSource(c,u,null);
     MediaFormat f=null;for(int i=0;i<ex.getTrackCount();i++){MediaFormat x=ex.getTrackFormat(i);String m=x.getString(MediaFormat.KEY_MIME);if(m!=null&&m.startsWith("audio/")){f=x;ex.selectTrack(i);break;}}
     if(f==null)return result;
     int rate=f.getInteger(MediaFormat.KEY_SAMPLE_RATE),channels=f.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
